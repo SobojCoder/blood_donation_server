@@ -3,19 +3,27 @@ import { donationRequestService } from "./donationRequest.service.js";
 
 
 // Get All Donation Requests
-const getAllDonationRequests = async (req, res, next) => {
+
+const getAllDonationRequests = async (req, res) => {
   try {
-    const donations = await donationRequestService.getAllDonationRequests();
+    const result = await donationRequestService.getAllDonationRequests(
+      req.query
+    );
 
     res.status(200).json({
       success: true,
       message: "All Donation Requests",
-      data: donations,
+      data: result,
     });
   } catch (error) {
-    next(error);
+    res.status(500).json({
+      success: false,
+      message: error.message,
+    });
   }
 };
+
+
 
 //create donation request
 const createDonationRequest = async (req, res, next) => {
