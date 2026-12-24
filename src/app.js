@@ -1,5 +1,7 @@
 import express from "express";
 import cors from "cors";
+import router from "./app/routes/index.js";
+import GlobalErrorHandler from "./app/middlewares/globalErrorHander.js";
 
 const app = express();
 
@@ -15,6 +17,10 @@ app.use(express.json());
 
 app.use(express.urlencoded({ extended: true }));
 
+
+app.use("/api/v1", router);
+
+
 // Test API
 app.get("/", (req, res) => {
   res.status(200).json({
@@ -22,6 +28,10 @@ app.get("/", (req, res) => {
     message: "Blood Donation Server is Running",
   });
 });
+
+
+// Global Error Handler
+app.use(GlobalErrorHandler);
 
 // Not Found Route
 app.use((req, res) => {
