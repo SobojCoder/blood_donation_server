@@ -16,6 +16,19 @@ const donationRequestSchema = new mongoose.Schema(
       trim: true,
     },
 
+    responderEmail: {
+      type: String,
+      lowercase: true,
+      trim: true,
+      default: null,
+    },
+
+    responderName: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+
     recipientName: {
       type: String,
       required: [true, "Recipient name is required"],

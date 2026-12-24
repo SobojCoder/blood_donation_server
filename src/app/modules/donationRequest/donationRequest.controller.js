@@ -58,8 +58,49 @@ const getDonationRequestById = async (req, res, next) => {
   }
 };
 
+//update donation request status by id
+const updateDonationRequestStatus = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { status, responderEmail, responderName } = req.body;
+
+    const allowedStatuses = [
+      "pending",
+      "inprogress",
+      "done",
+      "canceled",
+    ];
+
+    if (!allowedStatuses.includes(status)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid donation request status.",
+      });
+    }
+
+    const result =
+      await donationRequestService.updateDonationRequestStatus(
+        id,
+        status,
+        {
+          responderEmail,
+          responderName,
+        }
+      );
+
+    res.status(200).json({
+      success: true,
+      message: "Donation request status updated successfully.",
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const donationRequestController = {
   getAllDonationRequests,
   createDonationRequest,
   getDonationRequestById,
+  updateDonationRequestStatus,
 };
