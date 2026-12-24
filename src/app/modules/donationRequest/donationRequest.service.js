@@ -63,18 +63,27 @@ const getDonationRequestById = async (id) => {
 
 const ALLOWED_STATUS_TRANSITIONS = {
   pending: ["inprogress", "canceled"],
-  inprogress: ["done", "canceled"],
+  inprogress: ["done", "pending"],
   done: [],
   canceled: [],
 };
+
+const normalizeEmail = (email = "") => email.trim().toLowerCase();
 
 // Update Donation Request Status
 const updateDonationRequestStatus = async (
   id,
   status,
-  responder = {}
+  actor = {}
 ) => {
-  const { responderEmail, responderName } = responder;
+  const actorEmail = normalizeEmail(actor.email || "");
+  const actorName = (actor.name || "").trim();
+
+  if (!actorEmail) {
+    const error = new Error("Authentication required.");
+    error.statusCode = 401;
+    throw error;
+  }
 
   if (!Object.prototype.hasOwnProperty.call(ALLOWED_STATUS_TRANSITIONS, status)) {
     const error = new Error("Invalid donation request status.");
@@ -90,88 +99,124 @@ const updateDonationRequestStatus = async (
     throw error;
   }
 
-  if (existingRequest.status === status) {
-    return existingRequest;
-  }
-
+  const currentStatus = existingRequest.status;
   const allowedNextStatuses =
-    ALLOWED_STATUS_TRANSITIONS[existingRequest.status] ?? [];
+    ALLOWED_STATUS_TRANSITIONS[currentStatus] ?? [];
 
   if (!allowedNextStatuses.includes(status)) {
     const error = new Error(
-      `Cannot change donation request status from ${existingRequest.status} to ${status}.`
+      `Cannot change donation request status from ${currentStatus} to ${status}.`
     );
     error.statusCode = 400;
     throw error;
   }
 
-  const normalizedResponderEmail = responderEmail
-    ? responderEmail.trim().toLowerCase()
-    : "";
+  const requesterEmail = normalizeEmail(existingRequest.requesterEmail);
+  const acceptedDonorEmail = normalizeEmail(
+    existingRequest.responderEmail || ""
+  );
 
-  const update = { status };
+  let updateFields = { status };
+  let updateFilter = { _id: id, status: currentStatus };
 
-  if (existingRequest.status === "pending" && status === "inprogress") {
-    if (!normalizedResponderEmail) {
-      const error = new Error(
-        "Responder email is required to respond to a request."
-      );
-      error.statusCode = 400;
-      throw error;
-    }
-
-    if (
-      normalizedResponderEmail ===
-      existingRequest.requesterEmail.trim().toLowerCase()
-    ) {
+  if (currentStatus === "pending" && status === "inprogress") {
+    if (actorEmail === requesterEmail) {
       const error = new Error(
         "You cannot respond to your own donation request."
       );
-      error.statusCode = 400;
+      error.statusCode = 403;
       throw error;
     }
 
-    update.responderEmail = normalizedResponderEmail;
-
-    if (responderName && responderName.trim()) {
-      update.responderName = responderName.trim();
-    }
-  } else if (!(existingRequest.status === "pending" && status === "canceled")) {
-    if (!existingRequest.responderEmail) {
+    // Atomic conditional update prevents two donors from accepting the same request.
+    updateFilter = {
+      _id: id,
+      status: "pending",
+      responderEmail: null,
+    };
+    updateFields = {
+      status: "inprogress",
+      responderEmail: actorEmail,
+      responderName: actorName,
+    };
+  } else if (currentStatus === "inprogress" && status === "done") {
+    if (!acceptedDonorEmail || acceptedDonorEmail !== actorEmail) {
       const error = new Error(
-        "Only the donor who agreed to this request can update its status."
+        "Only the donor who agreed to this request can mark it as done."
       );
       error.statusCode = 403;
       throw error;
     }
 
-    if (
-      !normalizedResponderEmail ||
-      normalizedResponderEmail !== existingRequest.responderEmail
-    ) {
+    updateFilter = {
+      _id: id,
+      status: "inprogress",
+      responderEmail: acceptedDonorEmail,
+    };
+    updateFields = { status: "done" };
+  } else if (currentStatus === "inprogress" && status === "pending") {
+    if (!acceptedDonorEmail || acceptedDonorEmail !== actorEmail) {
       const error = new Error(
-        "Only the donor who agreed to this request can update its status."
+        "Only the donor who agreed to this request can cancel their commitment."
       );
       error.statusCode = 403;
       throw error;
     }
+
+    updateFilter = {
+      _id: id,
+      status: "inprogress",
+      responderEmail: acceptedDonorEmail,
+    };
+    updateFields = {
+      status: "pending",
+      responderEmail: null,
+      responderName: "",
+    };
+  } else if (currentStatus === "pending" && status === "canceled") {
+    if (actorEmail !== requesterEmail) {
+      const error = new Error(
+        "Only the original requester can cancel this request."
+      );
+      error.statusCode = 403;
+      throw error;
+    }
+
+    updateFilter = {
+      _id: id,
+      status: "pending",
+      requesterEmail,
+    };
+    updateFields = { status: "canceled" };
   }
 
   const updatedRequest = await DonationRequest.findOneAndUpdate(
+    updateFilter,
     {
-      _id: id,
+      $set: updateFields,
     },
     {
-      $set: update,
-    },
-    {
-    returnDocument: "after" ,
+      returnDocument: "after",
       runValidators: true,
     }
   );
 
   if (!updatedRequest) {
-    throw new Error("Donation request not found.");
+    const latestRequest = await DonationRequest.findById(id);
+
+    if (!latestRequest) {
+      const error = new Error("Donation request not found.");
+      error.statusCode = 404;
+      throw error;
+    }
+
+    const error = new Error(
+      currentStatus === "pending" && status === "inprogress"
+        ? "This donation request is no longer available. Another donor may have already accepted it."
+        : "Donation request was updated by another action. Please refresh and try again."
+    );
+    error.statusCode = 409;
+    throw error;
   }
 
   return updatedRequest;

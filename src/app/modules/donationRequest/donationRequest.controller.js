@@ -28,8 +28,21 @@ const getAllDonationRequests = async (req, res) => {
 //create donation request
 const createDonationRequest = async (req, res, next) => {
   try {
+    const safePayload = { ...req.body };
+
+    // Ownership and initial status are determined on the server.
+    delete safePayload.requester;
+    delete safePayload.requesterEmail;
+    delete safePayload.responderEmail;
+    delete safePayload.responderName;
+    delete safePayload.status;
+
     const donationRequest =
-      await donationRequestService.createDonationRequest(req.body);
+      await donationRequestService.createDonationRequest({
+        ...safePayload,
+        requester: req.user.name,
+        requesterEmail: req.user.email,
+      });
 
     res.status(201).json({
       success: true,
@@ -62,7 +75,7 @@ const getDonationRequestById = async (req, res, next) => {
 const updateDonationRequestStatus = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { status, responderEmail, responderName } = req.body;
+    const { status } = req.body;
 
     const allowedStatuses = [
       "pending",
@@ -83,8 +96,8 @@ const updateDonationRequestStatus = async (req, res, next) => {
         id,
         status,
         {
-          responderEmail,
-          responderName,
+          email: req.user.email,
+          name: req.user.name,
         }
       );
 
