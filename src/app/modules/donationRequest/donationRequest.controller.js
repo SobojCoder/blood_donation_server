@@ -96,9 +96,10 @@ const updateDonationRequestStatus = async (req, res, next) => {
         id,
         status,
         {
-          email: req.user.email,
-          name: req.user.name,
-        }
+      email: req.user.email,
+      name: req.user.name,
+      role: req.user.role,
+    }
       );
 
     res.status(200).json({
@@ -111,9 +112,59 @@ const updateDonationRequestStatus = async (req, res, next) => {
   }
 };
 
+// Update Donation Request
+const updateDonationRequest = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+
+    const result = await donationRequestService.updateDonationRequest(
+      id,
+      req.body,
+      {
+        email: req.user.email,
+        role: req.user.role,
+      }
+    );
+
+    res.status(200).json({
+      success: true,
+      message: "Donation request updated successfully.",
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Permanently Delete Donation Request
+const deleteDonationRequest = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    console.log("role", req.user.role);
+
+    const result = await donationRequestService.deleteDonationRequest(
+      id,
+      {
+        role: req.user.role,
+      }
+    );
+
+    res.status(200).json({
+      success: true,
+      message: "Donation request permanently deleted.",
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const donationRequestController = {
   getAllDonationRequests,
   createDonationRequest,
   getDonationRequestById,
+  updateDonationRequest,
   updateDonationRequestStatus,
+  deleteDonationRequest
 };
+

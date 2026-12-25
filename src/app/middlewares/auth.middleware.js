@@ -39,10 +39,11 @@ const requireAuth = async (req, res, next) => {
       });
     }
 
-    req.user = {
-      email: sessionData.user.email.trim().toLowerCase(),
-      name: (sessionData.user.name || sessionData.user.email).trim(),
-    };
+   req.user = {
+  email: sessionData.user.email.trim().toLowerCase(),
+  name: (sessionData.user.name || sessionData.user.email).trim(),
+  role: sessionData.user.role,
+};
 
     next();
   } catch (error) {

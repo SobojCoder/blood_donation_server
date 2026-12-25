@@ -99,6 +99,18 @@ const updateDonationRequestStatus = async (
     throw error;
   }
 
+  // Admin can update any request to any valid status.
+  if (actor.role === "admin") {
+    return await DonationRequest.findByIdAndUpdate(
+      id,
+      { $set: { status } },
+      {
+        new: true,
+        runValidators: true,
+      }
+    );
+  }
+
   const currentStatus = existingRequest.status;
   const allowedNextStatuses =
     ALLOWED_STATUS_TRANSITIONS[currentStatus] ?? [];
@@ -222,9 +234,91 @@ const updateDonationRequestStatus = async (
   return updatedRequest;
 };
 
+
+// Update Donation Request
+const updateDonationRequest = async (id, payload, actor = {}) => {
+  const actorEmail = normalizeEmail(actor.email || "");
+
+  if (!actorEmail) {
+    const error = new Error("Authentication required.");
+    error.statusCode = 401;
+    throw error;
+  }
+
+  const existingRequest = await DonationRequest.findById(id);
+
+  if (!existingRequest) {
+    const error = new Error("Donation request not found.");
+    error.statusCode = 404;
+    throw error;
+  }
+
+  // Admin can edit only their own request.
+  if (
+    actor.role !== "admin" ||
+    normalizeEmail(existingRequest.requesterEmail) !== actorEmail
+  ) {
+    const error = new Error(
+      "You can only edit your own donation request."
+    );
+    error.statusCode = 403;
+    throw error;
+  }
+
+  const allowedFields = [
+    "recipientName",
+    "recipientDistrict",
+    "recipientUpazila",
+    "hospitalName",
+    "hospitalAddress",
+    "bloodGroup",
+    "donationDate",
+    "donationTime",
+    "requestMessage",
+  ];
+
+  const updateData = {};
+
+  allowedFields.forEach((field) => {
+    if (payload[field] !== undefined) {
+      updateData[field] = payload[field];
+    }
+  });
+
+  return await DonationRequest.findByIdAndUpdate(
+    id,
+    { $set: updateData },
+    {
+      new: true,
+      runValidators: true,
+    }
+  );
+};
+
+// Permanently Delete Donation Request
+const deleteDonationRequest = async (id, actor = {}) => {
+  if (actor.role !== "admin") {
+    const error = new Error("Only admin can delete donation requests.");
+    error.statusCode = 403;
+    throw error;
+  }
+
+  const deletedRequest = await DonationRequest.findByIdAndDelete(id);
+
+  if (!deletedRequest) {
+    const error = new Error("Donation request not found.");
+    error.statusCode = 404;
+    throw error;
+  }
+
+  return deletedRequest;
+};
+
 export const donationRequestService = {
   getAllDonationRequests,
   createDonationRequest,
   getDonationRequestById,
+  updateDonationRequest,
   updateDonationRequestStatus,
+  deleteDonationRequest
 };

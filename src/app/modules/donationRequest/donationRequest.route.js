@@ -4,13 +4,38 @@ import requireAuth from "../../middlewares/auth.middleware.js";
 
 const router = express.Router();
 
+// Get all donation requests
 router.get("/", donationRequestController.getAllDonationRequests);
-router.post("/", requireAuth, donationRequestController.createDonationRequest);
-router.get("/:id", donationRequestController.getDonationRequestById);
+
+// Create donation request
+router.post(
+  "/",
+  requireAuth,
+  donationRequestController.createDonationRequest
+);
+
+// Update donation request status
 router.patch(
   "/:id/status",
   requireAuth,
-  donationRequestController.updateDonationRequestStatus,
+  donationRequestController.updateDonationRequestStatus
 );
+
+// Edit donation request
+router.patch(
+  "/:id",
+  requireAuth,
+  donationRequestController.updateDonationRequest
+);
+
+// Permanently delete donation request
+router.delete(
+  "/:id",
+  requireAuth,
+  donationRequestController.deleteDonationRequest
+);
+
+// Get single donation request
+router.get("/:id", donationRequestController.getDonationRequestById);
 
 export default router;
