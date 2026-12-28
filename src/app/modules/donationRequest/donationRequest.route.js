@@ -1,6 +1,8 @@
 import express from "express";
 import { donationRequestController } from "./donationRequest.controller.js";
-import requireAuth from "../../middlewares/auth.middleware.js";
+import requireAuth, {
+  requireActiveUser,
+} from "../../middlewares/auth.middleware.js";
 
 const router = express.Router();
 
@@ -11,6 +13,7 @@ router.get("/", donationRequestController.getAllDonationRequests);
 router.post(
   "/",
   requireAuth,
+  requireActiveUser,
   donationRequestController.createDonationRequest
 );
 

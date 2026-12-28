@@ -1,3 +1,5 @@
+import { userService } from "../modules/user/user.service.js";
+
 const requireAuth = async (req, res, next) => {
   try {
     const cookieHeader = req.headers.cookie;
@@ -54,4 +56,43 @@ const requireAuth = async (req, res, next) => {
   }
 };
 
+// Allow only admins to access the route.
+const requireAdmin = (req, res, next) => {
+  if (!req.user) {
+    return res.status(401).json({
+      success: false,
+      message: "Authentication required.",
+    });
+  }
+
+  if (req.user.role !== "admin") {
+    return res.status(403).json({
+      success: false,
+      message: "Admin access required.",
+    });
+  }
+
+  next();
+};
+
+// Prevent blocked users from creating new donation requests.
+const requireActiveUser = async (req, res, next) => {
+  try {
+    const blocked = await userService.isUserBlocked(req.user?.email);
+
+    if (blocked) {
+      return res.status(403).json({
+        success: false,
+        message:
+          "Your account is blocked. You cannot create a new donation request. Please contact an administrator.",
+      });
+    }
+
+    next();
+  } catch (error) {
+    next(error);
+  }
+};
+
+export { requireAdmin, requireActiveUser };
 export default requireAuth;
