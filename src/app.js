@@ -2,6 +2,8 @@ import express from "express";
 import cors from "cors";
 import router from "./app/routes/index.js";
 import GlobalErrorHandler from "./app/middlewares/globalErrorHander.js";
+import { stripeWebhook } from "./app/modules/funding/funding.webhook.js";
+import fundingRoutes from "./app/modules/funding/funding.route.js";
 
 const app = express();
 
@@ -13,10 +15,18 @@ app.use(
   })
 );
 
+// Stripe webhook must be before express.json()
+app.post(
+  "/api/v1/funding/webhook",
+  express.raw({ type: "application/json" }),
+  stripeWebhook
+);
+
 app.use(express.json());
 
 app.use(express.urlencoded({ extended: true }));
 
+app.use("/api/v1/funding", fundingRoutes);
 
 app.use("/api/v1", router);
 
