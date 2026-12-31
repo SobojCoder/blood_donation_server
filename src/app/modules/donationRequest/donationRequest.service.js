@@ -63,7 +63,7 @@ const getDonationRequestById = async (id) => {
 
 const ALLOWED_STATUS_TRANSITIONS = {
   pending: ["inprogress", "canceled"],
-  inprogress: ["done", "pending"],
+  inprogress: ["done", "pending", "canceled"],
   done: [],
   canceled: [],
 };
@@ -127,12 +127,15 @@ const updateDonationRequestStatus = async (
   const acceptedDonorEmail = normalizeEmail(
     existingRequest.responderEmail || ""
   );
+  const isRequester = actorEmail === requesterEmail;
+  const isAcceptedDonor =
+    Boolean(acceptedDonorEmail) && acceptedDonorEmail === actorEmail;
 
   let updateFields = { status };
   let updateFilter = { _id: id, status: currentStatus };
 
   if (currentStatus === "pending" && status === "inprogress") {
-    if (actorEmail === requesterEmail) {
+    if (isRequester) {
       const error = new Error(
         "You cannot respond to your own donation request."
       );
@@ -152,22 +155,28 @@ const updateDonationRequestStatus = async (
       responderName: actorName,
     };
   } else if (currentStatus === "inprogress" && status === "done") {
-    if (!acceptedDonorEmail || acceptedDonorEmail !== actorEmail) {
+    if (!isAcceptedDonor && !isRequester) {
       const error = new Error(
-        "Only the donor who agreed to this request can mark it as done."
+        "Only the requester or the donor who agreed to this request can mark it as done."
       );
       error.statusCode = 403;
       throw error;
     }
 
-    updateFilter = {
-      _id: id,
-      status: "inprogress",
-      responderEmail: acceptedDonorEmail,
-    };
+    updateFilter = isAcceptedDonor
+      ? {
+          _id: id,
+          status: "inprogress",
+          responderEmail: acceptedDonorEmail,
+        }
+      : {
+          _id: id,
+          status: "inprogress",
+          requesterEmail,
+        };
     updateFields = { status: "done" };
   } else if (currentStatus === "inprogress" && status === "pending") {
-    if (!acceptedDonorEmail || acceptedDonorEmail !== actorEmail) {
+    if (!isAcceptedDonor) {
       const error = new Error(
         "Only the donor who agreed to this request can cancel their commitment."
       );
@@ -185,8 +194,23 @@ const updateDonationRequestStatus = async (
       responderEmail: null,
       responderName: "",
     };
+  } else if (currentStatus === "inprogress" && status === "canceled") {
+    if (!isRequester) {
+      const error = new Error(
+        "Only the original requester can cancel this donation request."
+      );
+      error.statusCode = 403;
+      throw error;
+    }
+
+    updateFilter = {
+      _id: id,
+      status: "inprogress",
+      requesterEmail,
+    };
+    updateFields = { status: "canceled" };
   } else if (currentStatus === "pending" && status === "canceled") {
-    if (actorEmail !== requesterEmail) {
+    if (!isRequester) {
       const error = new Error(
         "Only the original requester can cancel this request."
       );
@@ -253,11 +277,8 @@ const updateDonationRequest = async (id, payload, actor = {}) => {
     throw error;
   }
 
-  // Admin can edit only their own request.
-  if (
-    actor.role !== "admin" ||
-    normalizeEmail(existingRequest.requesterEmail) !== actorEmail
-  ) {
+  // Only the requester can edit their own donation request.
+  if (normalizeEmail(existingRequest.requesterEmail) !== actorEmail) {
     const error = new Error(
       "You can only edit your own donation request."
     );
@@ -297,8 +318,30 @@ const updateDonationRequest = async (id, payload, actor = {}) => {
 
 // Permanently Delete Donation Request
 const deleteDonationRequest = async (id, actor = {}) => {
-  if (actor.role !== "admin") {
-    const error = new Error("Only admin can delete donation requests.");
+  const actorEmail = normalizeEmail(actor.email || "");
+
+  if (!actorEmail) {
+    const error = new Error("Authentication required.");
+    error.statusCode = 401;
+    throw error;
+  }
+
+  const existingRequest = await DonationRequest.findById(id);
+
+  if (!existingRequest) {
+    const error = new Error("Donation request not found.");
+    error.statusCode = 404;
+    throw error;
+  }
+
+  const isAdmin = actor.role === "admin";
+  const isOwner =
+    normalizeEmail(existingRequest.requesterEmail) === actorEmail;
+
+  if (!isAdmin && !isOwner) {
+    const error = new Error(
+      "You can only delete your own donation requests."
+    );
     error.statusCode = 403;
     throw error;
   }
@@ -314,11 +357,17 @@ const deleteDonationRequest = async (id, actor = {}) => {
   return deletedRequest;
 };
 
+// Count all donation requests
+const getDonationRequestCount = async () => {
+  return await DonationRequest.countDocuments();
+};
+
 export const donationRequestService = {
   getAllDonationRequests,
   createDonationRequest,
   getDonationRequestById,
   updateDonationRequest,
   updateDonationRequestStatus,
-  deleteDonationRequest
+  deleteDonationRequest,
+  getDonationRequestCount,
 };

@@ -140,11 +140,11 @@ const updateDonationRequest = async (req, res, next) => {
 const deleteDonationRequest = async (req, res, next) => {
   try {
     const { id } = req.params;
-    console.log("role", req.user.role);
 
     const result = await donationRequestService.deleteDonationRequest(
       id,
       {
+        email: req.user.email,
         role: req.user.role,
       }
     );

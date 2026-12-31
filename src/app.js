@@ -4,16 +4,32 @@ import router from "./app/routes/index.js";
 import GlobalErrorHandler from "./app/middlewares/globalErrorHander.js";
 import { stripeWebhook } from "./app/modules/funding/funding.webhook.js";
 import fundingRoutes from "./app/modules/funding/funding.route.js";
+import connectDB from "./app/config/db.js";
 
 const app = express();
+
+const clientOrigin = (process.env.CLIENT_URL || "http://localhost:3000")
+  .trim()
+  .replace(/\/$/, "");
 
 // Middleware
 app.use(
   cors({
-    origin: process.env.CLIENT_URL,
+    origin: clientOrigin,
     credentials: true,
   })
 );
+
+// Ensure MongoDB is connected before any API route runs. This is required on
+// serverless hosts (Vercel) where the long-lived server startup does not run.
+app.use("/api/v1", async (req, res, next) => {
+  try {
+    await connectDB();
+    return next();
+  } catch (error) {
+    return next(error);
+  }
+});
 
 // Stripe webhook must be before express.json()
 app.post(

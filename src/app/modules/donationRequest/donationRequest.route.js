@@ -1,8 +1,8 @@
 import express from "express";
 import { donationRequestController } from "./donationRequest.controller.js";
-import requireAuth, {
-  requireActiveUser,
-} from "../../middlewares/auth.middleware.js";
+import { requireAuth } from "../../middlewares/auth.middleware.js";
+import { requireAdmin } from "../../middlewares/role.middleware.js";
+import { requireActiveUser } from "../../middlewares/userStatus.middleware.js";
 
 const router = express.Router();
 
@@ -35,6 +35,7 @@ router.patch(
 router.delete(
   "/:id",
   requireAuth,
+  requireAdmin,
   donationRequestController.deleteDonationRequest
 );
 

@@ -120,6 +120,18 @@ export const getAllFundings = async () => {
     .sort({ paidAt: -1, createdAt: -1 });
 };
 
+export const getTotalFunding = async () => {
+  const [result] = await Funding.aggregate([
+    { $match: { paymentStatus: "paid" } },
+    { $group: { _id: null, total: { $sum: "$amount" } } },
+  ]);
+
+  return {
+    totalFunding: result?.total ?? 0,
+    fundingCurrency: FUNDING_CURRENCY,
+  };
+};
+
 export const getMyFundings = async (email) => {
   if (!email) {
     throw createHttpError("Authentication required.", 401);
@@ -129,7 +141,9 @@ export const getMyFundings = async (email) => {
     donorEmail: email.trim().toLowerCase(),
     paymentStatus: "paid",
   })
-    .select("donorName amount currency paidAt createdAt")
+    .select(
+      "donorName amount currency paymentStatus transactionId stripeSessionId paidAt createdAt"
+    )
     .sort({ paidAt: -1, createdAt: -1 });
 };
 

@@ -114,6 +114,38 @@ const getAllUsers = async (query = {}) => {
   return users.map(formatUser);
 };
 
+// Get the most recently registered users for dashboard overviews.
+const getRecentUsers = async (limit = 4) => {
+  const parsedLimit = Number(limit);
+  const safeLimit = Number.isFinite(parsedLimit)
+    ? Math.min(Math.max(Math.trunc(parsedLimit), 1), 10)
+    : 4;
+
+  const users = await User.find({})
+    .sort({ createdAt: -1, _id: -1 })
+    .limit(safeLimit)
+    .lean();
+
+  return users.map(formatUser);
+};
+
+// Count all registered users and donor accounts.
+const getUserCounts = async () => {
+  const [totalUsers, totalDonors] = await Promise.all([
+    User.countDocuments(),
+    User.countDocuments({
+      $or: [
+        { role: "donor" },
+        { role: { $exists: false } },
+        { role: null },
+        { role: "" },
+      ],
+    }),
+  ]);
+
+  return { totalUsers, totalDonors };
+};
+
 // Check whether a user is blocked (used to restrict creating donation requests).
 const isUserBlocked = async (email) => {
   const normalizedEmail = normalizeEmail(email);
@@ -198,6 +230,8 @@ const updateUserStatus = async (id, status, actor = {}) => {
 
 export const userService = {
   getAllUsers,
+  getRecentUsers,
+  getUserCounts,
   isUserBlocked,
   updateUserRole,
   updateUserStatus,

@@ -7,7 +7,7 @@ import {
   getMyFundingHistory,
 } from "./funding.controller.js";
 
-import requireAuth from "../../middlewares/auth.middleware.js";
+import { requireAuth } from "../../middlewares/auth.middleware.js";
 
 const router = express.Router();
 
