@@ -1,7 +1,6 @@
 import express from "express";
 import { donationRequestController } from "./donationRequest.controller.js";
 import { requireAuth } from "../../middlewares/auth.middleware.js";
-import { requireAdmin } from "../../middlewares/role.middleware.js";
 import { requireActiveUser } from "../../middlewares/userStatus.middleware.js";
 
 const router = express.Router();
@@ -21,6 +20,7 @@ router.post(
 router.patch(
   "/:id/status",
   requireAuth,
+  requireActiveUser,
   donationRequestController.updateDonationRequestStatus
 );
 
@@ -28,14 +28,15 @@ router.patch(
 router.patch(
   "/:id",
   requireAuth,
+  requireActiveUser,
   donationRequestController.updateDonationRequest
 );
 
-// Permanently delete donation request
+// Permanently delete donation request (owner or admin, enforced in the service)
 router.delete(
   "/:id",
   requireAuth,
-  requireAdmin,
+  requireActiveUser,
   donationRequestController.deleteDonationRequest
 );
 

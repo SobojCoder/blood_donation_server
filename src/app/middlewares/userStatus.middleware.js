@@ -1,6 +1,6 @@
 import { userService } from "../modules/user/user.service.js";
 
-// Prevent blocked users from creating new donation requests.
+// Prevent blocked users from creating or modifying donation requests.
 const requireActiveUser = async (req, res, next) => {
   try {
     const blocked = await userService.isUserBlocked(req.user?.email);
@@ -9,7 +9,7 @@ const requireActiveUser = async (req, res, next) => {
       return res.status(403).json({
         success: false,
         message:
-          "Your account is blocked. You cannot create a new donation request. Please contact an administrator.",
+          "Your account is blocked. You cannot perform this action. Please contact an administrator.",
       });
     }
 
